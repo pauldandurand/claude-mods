@@ -1,0 +1,11 @@
+{
+  "name": "claude-mods",
+  "owner": { "name": "Paul Dandurand" },
+  "plugins": [
+    {
+      "name": "cache-keeper",
+      "source": "./cache-keeper",
+      "description": "Desktop pane with a live prompt-cache countdown, context size, limits, cost estimate and a handoff button."
+    }
+  ]
+}

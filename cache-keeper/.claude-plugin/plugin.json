@@ -1,0 +1,20 @@
+{
+  "name": "cache-keeper",
+  "version": "0.2.2",
+  "description": "One-line bar above the prompt with a live prompt-cache countdown, the 5-hour limit, and Compact / Handoff buttons when the cache is about to expire.",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "ttlSeconds": {
+      "type": "number",
+      "title": "Cache lifetime (seconds)",
+      "description": "Cache lifetime. 3600 (1 hour) on a Claude subscription within plan usage; 300 (5 minutes) with an API key or usage credits. Claude Code's own promptCacheTtl setting or CLAUDE_CODE_PROMPT_CACHE_TTL variable overrides this.",
+      "default": 3600
+    },
+    "warnSeconds": {
+      "type": "number",
+      "title": "Warn when this many seconds remain",
+      "description": "The bar turns yellow and shows the Compact and Handoff buttons when this many seconds remain.",
+      "default": 300
+    }
+  }
+}
