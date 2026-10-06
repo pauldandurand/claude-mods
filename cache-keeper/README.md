@@ -21,6 +21,11 @@ A one-line bar above the prompt in the Claude Desktop Code tab:
 
 Claude Code's own `promptCacheTtl` setting or `CLAUDE_CODE_PROMPT_CACHE_TTL` variable (`5m` or `1h`), when set, overrides `ttlSeconds`.
 
+## Requirements
+
+- Claude Code **2.1.287 or later**, in the terminal or in the Desktop app's Code tab. On 2.1.283 the bar did not appear in the terminal after login.
+- Check with `claude --version`; update with `claude update`.
+
 ## Notes
 
 - Nothing leaves your machine: no network or process calls.
