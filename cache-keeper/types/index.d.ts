@@ -4,6 +4,7 @@ declare module 'claude-code' {
       now: number
       cacheTouchedAt: number | null
       fiveHourPercent: number | null
+      fiveHourResetsAt: string | null
       isHandingOff: boolean
       isOn: boolean
     }

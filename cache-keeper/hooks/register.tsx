@@ -5,7 +5,7 @@ import {
   bandStage,
   bandText,
   effectiveTtlSeconds,
-  fiveHourPercent,
+  fiveHourUsage,
   isHandoff,
   parseSubcommand,
   secondsLeft,
@@ -16,7 +16,8 @@ const HANDOFF_SKILL = 'cache-keeper:session-handoff'
 
 const now = atom({ plugin: 'cache-keeper', key: 'now' } as const, 0)
 const cacheTouchedAt = atom({ plugin: 'cache-keeper', key: 'cacheTouchedAt' } as const, null)
-const fiveHour = atom({ plugin: 'cache-keeper', key: 'fiveHourPercent' } as const, null)
+const fiveHourPercent = atom({ plugin: 'cache-keeper', key: 'fiveHourPercent' } as const, null)
+const fiveHourResetsAt = atom({ plugin: 'cache-keeper', key: 'fiveHourResetsAt' } as const, null)
 const isHandingOff = atom({ plugin: 'cache-keeper', key: 'isHandingOff' } as const, false)
 const isOn = atom({ plugin: 'cache-keeper', key: 'isOn' } as const, true)
 
@@ -27,8 +28,9 @@ let ticker: Timer | undefined
 
 async function refreshLimit($: Engine) {
   const usage = await $.session.usage()
-  const percent = fiveHourPercent(usage.rateLimits)
-  await update($, fiveHour, () => percent)
+  const fiveHour = fiveHourUsage(usage.rateLimits)
+  await update($, fiveHourPercent, () => fiveHour?.percent ?? null)
+  await update($, fiveHourResetsAt, () => fiveHour?.resetsAt ?? null)
 }
 
 async function claudeCodeTtl($: Engine, configured: number) {
@@ -157,13 +159,15 @@ export const register: Register = (on, options) => {
 
     const { Box, Text, Button } = $.ui.resolve(e)
     const left = secondsLeft(await read($, cacheTouchedAt), cfg.ttlSeconds, await read($, now))
+    const percent = await read($, fiveHourPercent)
+    const usage = percent === null ? null : { percent, resetsAt: await read($, fiveHourResetsAt) }
     const stage = bandStage(left, cfg.warnSeconds)
     const isCold = stage === 'cold'
     const color = stage === 'expired' ? 'red' : isCold ? 'yellow' : undefined
 
     return (
       <Box gap={1}>
-        <Text color={color}>{bandText(left, await read($, fiveHour))}</Text>
+        <Text color={color}>{bandText(left, usage)}</Text>
         {isCold && (
           <Button key="compact" label="Compact" onPress={() => $.command.run({ command: 'compact' })} />
         )}

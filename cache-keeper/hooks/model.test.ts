@@ -4,7 +4,8 @@ import {
   bandStage,
   bandText,
   effectiveTtlSeconds,
-  fiveHourPercent,
+  fiveHourUsage,
+  formatResetTime,
   isHandoff,
   parseSubcommand,
   secondsLeft,
@@ -26,14 +27,15 @@ test('the countdown stops at zero once the cache has expired', () => {
   expect(secondsLeft(1_000_000, 300, 1_000_000 + 400_000)).toBe(0)
 })
 
-test('the bar shows whole minutes left, without seconds', () => {
-  expect(bandText(163, null)).toBe('Cache 2 min')
-  expect(bandText(232, null)).toBe('Cache 3 min')
+const resetsAt = new Date(2026, 9, 6, 17, 20).toISOString()
+
+test('the bar shows whole minutes remaining, without seconds', () => {
+  expect(bandText(163, null)).toBe('Cache 2 min remaining')
+  expect(bandText(232, null)).toBe('Cache 3 min remaining')
 })
 
 test('the bar says under one minute when less than a minute is left', () => {
-  expect(bandText(59, null)).toBe('Cache <1 min')
-  expect(bandText(1, null)).toBe('Cache <1 min')
+  expect(bandText(59, null)).toBe('Cache <1 min remaining')
 })
 
 test('the bar says expired at zero', () => {
@@ -44,21 +46,46 @@ test('the bar waits for the first reply when there is no countdown yet', () => {
   expect(bandText(null, null)).toBe('Cache: waiting for first reply')
 })
 
-test('the bar adds the 5-hour limit once a reading exists', () => {
-  expect(bandText(232, 23)).toBe('Cache 3 min · 5h 23%')
+test('the bar adds when usage resets and how much is used', () => {
+  expect(bandText(51 * 60, { percent: 12, resetsAt })).toBe(
+    'Cache 51 min remaining. Usage resets at 5:20 pm, 12% used',
+  )
 })
 
-test('the 5-hour limit is rounded to a whole percent', () => {
-  expect(fiveHourPercent([{ kind: 'five_hour', percentUsed: 23.5 }])).toBe(24)
+test('the bar shows only the percent used when the reset time is unknown', () => {
+  expect(bandText(232, { percent: 12, resetsAt: null })).toBe(
+    'Cache 3 min remaining. Usage 12% used',
+  )
 })
 
-test('the 5-hour limit ignores the weekly limit', () => {
-  expect(fiveHourPercent([{ kind: 'seven_day', percentUsed: 41 }])).toBe(null)
-  expect(fiveHourPercent([])).toBe(null)
+test('the reset time reads in 12-hour form with am or pm', () => {
+  expect(formatResetTime(new Date(2026, 9, 6, 17, 20))).toBe('5:20 pm')
+  expect(formatResetTime(new Date(2026, 9, 6, 9, 5))).toBe('9:05 am')
+  expect(formatResetTime(new Date(2026, 9, 6, 0, 30))).toBe('12:30 am')
+  expect(formatResetTime(new Date(2026, 9, 6, 12, 0))).toBe('12:00 pm')
+})
+
+test('the 5-hour usage is rounded to a whole percent and carries its reset time', () => {
+  expect(fiveHourUsage([{ kind: 'five_hour', percentUsed: 23.5, resetsAt }])).toEqual({
+    percent: 24,
+    resetsAt,
+  })
+})
+
+test('the 5-hour usage has no reset time when none was reported', () => {
+  expect(fiveHourUsage([{ kind: 'five_hour', percentUsed: 12 }])).toEqual({
+    percent: 12,
+    resetsAt: null,
+  })
+})
+
+test('the 5-hour usage ignores the weekly limit', () => {
+  expect(fiveHourUsage([{ kind: 'seven_day', percentUsed: 41 }])).toBe(null)
+  expect(fiveHourUsage([])).toBe(null)
 })
 
 test('a full hour reads as 60 minutes', () => {
-  expect(bandText(3600, null)).toBe('Cache 60 min')
+  expect(bandText(3600, null)).toBe('Cache 60 min remaining')
 })
 
 test('Claude Code\'s own 1-hour cache setting wins over the configured lifetime', () => {

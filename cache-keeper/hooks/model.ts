@@ -1,4 +1,5 @@
-export type Limit = { kind: string; percentUsed: number }
+export type Limit = { kind: string; percentUsed: number; resetsAt?: string }
+export type Usage = { percent: number; resetsAt: string | null }
 
 export function secondsLeft(
   lastRequestAt: number | null,
@@ -11,10 +12,18 @@ export function secondsLeft(
   return Math.max(0, ttlSeconds - elapsed)
 }
 
-export function fiveHourPercent(limits: Limit[]): number | null {
+export function fiveHourUsage(limits: Limit[]): Usage | null {
   const fiveHour = limits.find(limit => limit.kind === 'five_hour')
+  if (fiveHour === undefined) return null
 
-  return fiveHour === undefined ? null : Math.round(fiveHour.percentUsed)
+  return { percent: Math.round(fiveHour.percentUsed), resetsAt: fiveHour.resetsAt ?? null }
+}
+
+export function formatResetTime(at: Date): string {
+  const hours = at.getHours()
+  const minutes = String(at.getMinutes()).padStart(2, '0')
+
+  return `${hours % 12 || 12}:${minutes} ${hours < 12 ? 'am' : 'pm'}`
 }
 
 export type BandStage = 'waiting' | 'warm' | 'cold' | 'expired'
@@ -26,17 +35,20 @@ export function bandStage(left: number | null, warnSeconds: number): BandStage {
   return left <= warnSeconds ? 'cold' : 'warm'
 }
 
-export function bandText(left: number | null, fiveHour: number | null): string {
+export function bandText(left: number | null, usage: Usage | null): string {
   const cache =
     left === null
       ? 'Cache: waiting for first reply'
       : left === 0
         ? 'Cache expired'
         : left < 60
-          ? 'Cache <1 min'
-          : `Cache ${Math.floor(left / 60)} min`
+          ? 'Cache <1 min remaining'
+          : `Cache ${Math.floor(left / 60)} min remaining`
+  if (usage === null) return cache
 
-  return fiveHour === null ? cache : `${cache} · 5h ${fiveHour}%`
+  const resets = usage.resetsAt === null ? '' : ` resets at ${formatResetTime(new Date(usage.resetsAt))},`
+
+  return `${cache}. Usage${resets} ${usage.percent}% used`
 }
 
 const CACHE_TTL_SECONDS: Record<string, number> = { '5m': 300, '1h': 3600 }

@@ -1,7 +1,7 @@
 {
   "name": "cache-keeper",
-  "version": "0.2.2",
-  "description": "One-line bar above the prompt with a live prompt-cache countdown, the 5-hour limit, and Compact / Handoff buttons when the cache is about to expire.",
+  "version": "0.2.3",
+  "description": "One-line bar above the prompt with a live prompt-cache countdown, when your 5-hour usage resets, and Compact / Handoff buttons when the cache is about to expire.",
   "types": "./types/index.d.ts",
   "userConfig": {
     "ttlSeconds": {
