@@ -12,11 +12,32 @@ export function secondsLeft(
   return Math.max(0, ttlSeconds - elapsed)
 }
 
-export function fiveHourUsage(limits: Limit[]): Usage | null {
-  const fiveHour = limits.find(limit => limit.kind === 'five_hour')
-  if (fiveHour === undefined) return null
+function usageOf(limits: Limit[], kind: string): Usage | null {
+  const limit = limits.find(candidate => candidate.kind === kind)
+  if (limit === undefined) return null
 
-  return { percent: Math.round(fiveHour.percentUsed), resetsAt: fiveHour.resetsAt ?? null }
+  return { percent: Math.round(limit.percentUsed), resetsAt: limit.resetsAt ?? null }
+}
+
+export function fiveHourUsage(limits: Limit[]): Usage | null {
+  return usageOf(limits, 'five_hour')
+}
+
+export function weekUsage(limits: Limit[]): Usage | null {
+  return usageOf(limits, 'seven_day')
+}
+
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
+function resetDay(at: Date): string {
+  return DAY_NAMES[at.getDay()]!
+}
+
+function usagePart(label: string, usage: Usage | null, when: (at: Date) => string): string[] {
+  if (usage === null) return []
+  const resets = usage.resetsAt === null ? '' : `, resets ${when(new Date(usage.resetsAt))}`
+
+  return [`${label} ${usage.percent}% used${resets}.`]
 }
 
 export function formatResetTime(at: Date): string {
@@ -35,20 +56,16 @@ export function bandStage(left: number | null, warnSeconds: number): BandStage {
   return left <= warnSeconds ? 'cold' : 'warm'
 }
 
-export function bandText(left: number | null, usage: Usage | null): string {
+export function bandText(left: number | null, usage: Usage | null, week: Usage | null): string {
   const cache =
     left === null
-      ? 'Cache: waiting for first reply'
+      ? 'Cache: waiting for first reply.'
       : left === 0
-        ? 'Cache expired'
+        ? 'Cache expired.'
         : left < 60
-          ? 'Cache <1 min remaining'
-          : `Cache ${Math.floor(left / 60)} min remaining`
-  if (usage === null) return cache
-
-  const resets = usage.resetsAt === null ? '' : ` resets at ${formatResetTime(new Date(usage.resetsAt))},`
-
-  return `${cache}. Usage${resets} ${usage.percent}% used`
+          ? 'Cache <1 min.'
+          : `Cache ${Math.floor(left / 60)} min.`
+  return [cache, ...usagePart('Usage', usage, formatResetTime), ...usagePart('Week', week, resetDay)].join(' ')
 }
 
 const CACHE_TTL_SECONDS: Record<string, number> = { '5m': 300, '1h': 3600 }

@@ -8,6 +8,7 @@ import {
   fiveHourUsage,
   isHandoff,
   parseSubcommand,
+  weekUsage,
   secondsLeft,
 } from './model'
 
@@ -18,8 +19,11 @@ const now = atom({ plugin: 'cache-keeper', key: 'now' } as const, 0)
 const cacheTouchedAt = atom({ plugin: 'cache-keeper', key: 'cacheTouchedAt' } as const, null)
 const fiveHourPercent = atom({ plugin: 'cache-keeper', key: 'fiveHourPercent' } as const, null)
 const fiveHourResetsAt = atom({ plugin: 'cache-keeper', key: 'fiveHourResetsAt' } as const, null)
+const weekPercent = atom({ plugin: 'cache-keeper', key: 'weekPercent' } as const, null)
+const weekResetsAt = atom({ plugin: 'cache-keeper', key: 'weekResetsAt' } as const, null)
 const isHandingOff = atom({ plugin: 'cache-keeper', key: 'isHandingOff' } as const, false)
 const isOn = atom({ plugin: 'cache-keeper', key: 'isOn' } as const, true)
+const isDismissed = atom({ plugin: 'cache-keeper', key: 'isDismissed' } as const, false)
 
 type Engine = EngineInterface
 type Config = { ttlSeconds: number; warnSeconds: number }
@@ -31,6 +35,9 @@ async function refreshLimit($: Engine) {
   const fiveHour = fiveHourUsage(usage.rateLimits)
   await update($, fiveHourPercent, () => fiveHour?.percent ?? null)
   await update($, fiveHourResetsAt, () => fiveHour?.resetsAt ?? null)
+  const week = weekUsage(usage.rateLimits)
+  await update($, weekPercent, () => week?.percent ?? null)
+  await update($, weekResetsAt, () => week?.resetsAt ?? null)
 }
 
 async function claudeCodeTtl($: Engine, configured: number) {
@@ -126,6 +133,12 @@ export const register: Register = (on, options) => {
     return { text: (await read($, isOn)) ? 'cache-keeper is on.' : 'cache-keeper is off.' }
   })
 
+  on('prompt.submit', async ($, e, next) => {
+    await update($, isDismissed, () => false)
+
+    return next(e)
+  })
+
   on('turn.step', async function* ($, e, next) {
     const stepStartedAt = await $.clock.now()
     await update($, cacheTouchedAt, () => stepStartedAt)
@@ -155,23 +168,28 @@ export const register: Register = (on, options) => {
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    if (e.props.hasSurvey || !(await read($, isOn))) return next(e)
+    if (e.props.hasSurvey || !(await read($, isOn)) || (await read($, isDismissed))) return next(e)
 
     const { Box, Text, Button } = $.ui.resolve(e)
     const left = secondsLeft(await read($, cacheTouchedAt), cfg.ttlSeconds, await read($, now))
     const percent = await read($, fiveHourPercent)
     const usage = percent === null ? null : { percent, resetsAt: await read($, fiveHourResetsAt) }
+    const weekly = await read($, weekPercent)
+    const week = weekly === null ? null : { percent: weekly, resetsAt: await read($, weekResetsAt) }
     const stage = bandStage(left, cfg.warnSeconds)
     const isCold = stage === 'cold'
     const color = stage === 'expired' ? 'red' : isCold ? 'yellow' : undefined
 
     return (
-      <Box gap={1}>
-        <Text color={color}>{bandText(left, usage)}</Text>
-        {isCold && (
-          <Button key="compact" label="Compact" onPress={() => $.command.run({ command: 'compact' })} />
-        )}
-        {isCold && <Button key="handoff" label="Handoff" onPress={() => runHandoff($)} />}
+      <Box justifyContent="space-between">
+        <Box gap={1}>
+          <Text color={color}>{bandText(left, usage, week)}</Text>
+          {isCold && (
+            <Button key="compact" label="Compact" onPress={() => $.command.run({ command: 'compact' })} />
+          )}
+          {isCold && <Button key="handoff" label="Handoff" onPress={() => runHandoff($)} />}
+        </Box>
+        <Button key="close" label="X" plain onPress={() => update($, isDismissed, () => true)} />
       </Box>
     )
   })
